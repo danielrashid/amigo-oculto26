@@ -7,7 +7,9 @@ import { createAssignments, nameKey, normalizeName } from "./draw";
 const CONFIG_KEY = "amigo:config";
 const ASSIGNMENTS_KEY = "amigo:assignments";
 const hasKv = Boolean(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
-const DATA_FILE = path.join(process.cwd(), ".data", "store.json");
+const DATA_FILE = process.env.VERCEL
+  ? path.join("/tmp", "amigo-oculto-store.json")
+  : path.join(process.cwd(), ".data", "store.json");
 
 type StoreData = { config: Config; assignments: Record<string, string> | null; claims: Record<string, Claim> };
 
