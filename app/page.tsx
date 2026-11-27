@@ -7,12 +7,12 @@ type Msg = { type: "ok" | "err"; text: string } | null;
 interface PrankMessage { badge: string; title: string; sub: string; }
 
 const PRANK_MESSAGES: PrankMessage[] = [
-  { badge: "🚨 PASSOU PERTO!", title: "Quase um iPhone 18 Pro Max!", sub: "Faltou só 1 pixel! Mas seu amigo secreto real já está no seu e-mail! 📩" },
-  { badge: "💸 QUASE MILIONÁRIO", title: "Quase um PIX de R$ 10.000!", sub: "O sistema travou no prêmio e sobrou o amigo oculto. Corre no seu e-mail! 😂" },
-  { badge: "✈️ QUASE FÉRIAS", title: "Quase 1 semana em Noronha!", sub: "A vovó não patrocinou, mas enviamos seu amigo secreto por e-mail. Confere lá! 🌴" },
-  { badge: "🚗 CHEIRO DE CARRO NOVO", title: "Quase um carro 0km!", sub: "Passou raspando! Seu amigo secreto verdadeiro já chegou no seu e-mail! 🎁" },
-  { badge: "🥩 CHURRASCO GARANTIDO", title: "Quase 1 ano de picanha grátis!", sub: "Hoje não deu, mas o nome do seu amigo secreto já foi pro seu e-mail! 🔥" },
-  { badge: "👑 PRÊMIO MÁXIMO", title: "Quase a herança da Vovó!", sub: "Calma que ela tá bem! Olha seu e-mail pra descobrir quem você tirou. ❤️" },
+  { badge: "🚨 PASSOU PERTO!", title: "Você quase ganhou um iPhone 18 Pro Max!", sub: "Faltou só 1 pixel! Mas seu amigo secreto real já está no seu e-mail! 📩" },
+  { badge: "💸 QUASE MILIONÁRIO", title: "Você quase ganhou um PIX de R$ 10.000!", sub: "O sistema travou no prêmio e sobrou o amigo oculto. Corre no seu e-mail! 😂" },
+  { badge: "✈️ QUASE FÉRIAS", title: "Você quase ganhou 1 semana em Noronha!", sub: "A vovó não patrocinou, mas enviamos seu amigo secreto por e-mail. Confere lá! 🌴" },
+  { badge: "🚗 CHEIRO DE CARRO NOVO", title: "Você quase ganhou um carro 0km!", sub: "Passou raspando! Seu amigo secreto verdadeiro já chegou no seu e-mail! 🎁" },
+  { badge: "🥩 CHURRASCO GARANTIDO", title: "Você quase ganhou 1 ano de picanha grátis!", sub: "Hoje não deu, mas o nome do seu amigo secreto já foi pro seu e-mail! 🔥" },
+  { badge: "👑 PRÊMIO MÁXIMO", title: "Você quase ganhou o Chalé da Vovó!", sub: "Calma que ela tá usando ainda! Olha seu e-mail pra descobrir quem você tirou. ❤️" },
 ];
 
 function PrankScratchCard({ prank, userEmail }: { prank: PrankMessage; userEmail: string }) {
@@ -80,7 +80,7 @@ function PrankScratchCard({ prank, userEmail }: { prank: PrankMessage; userEmail
 export default function Home() {
   const [state, setState] = useState<PublicState | null>(null);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"todos" | Group>("todos");
+  const [filter, setFilter] = useState<Group>("adults");
   const [selected, setSelected] = useState<{ group: Group; name: string } | null>(null);
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -135,7 +135,7 @@ export default function Home() {
     { key: "adults", title: "Turma dos Adultos", emoji: "☕", list: state.adults },
     { key: "children", title: "Turma das Crianças", emoji: "🎈", list: state.children },
   ] : [];
-  const visibleGroups = groups.filter((g) => filter === "todos" || filter === g.key);
+  const visibleGroups = groups.filter((g) => filter === g.key);
 
   return (
     <main className="min-h-dvh bg-[#FAF6F0] text-stone-900 relative overflow-x-hidden pb-16 selection:bg-orange-200">
@@ -161,8 +161,8 @@ export default function Home() {
           </div>
         </section>
 
-        <div className="grid grid-cols-3 gap-1.5 bg-stone-200/60 p-1 rounded-xl mb-4 text-xs font-bold">
-          {([{ id: "todos", label: "Todos" }, { id: "adults", label: "☕ Adultos" }, { id: "children", label: "🎈 Crianças" }] as const).map((tab) => (
+        <div className="grid grid-cols-2 gap-1.5 bg-stone-200/60 p-1 rounded-xl mb-4 text-xs font-bold">
+          {([{ id: "adults", label: "☕ Adultos" }, { id: "children", label: "🎈 Crianças" }] as const).map((tab) => (
             <button key={tab.id} type="button" onClick={() => setFilter(tab.id)} className={`py-2 rounded-lg transition-all ${filter === tab.id ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:text-stone-900"}`}>{tab.label}</button>
           ))}
         </div>
