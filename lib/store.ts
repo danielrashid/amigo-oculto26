@@ -95,12 +95,15 @@ export async function getPublicState(): Promise<PublicState> {
   if (!hasKv) {
     const data = await readData();
     const mapGroup = (group: Group, names: string[]) =>
-      names.map((name) => ({ name, claimed: Boolean(data.claims[claimKey(group, name)]?.email) }));
+      names.map((name) => {
+        const claim = data.claims[claimKey(group, name)];
+        return { name, claimed: Boolean(claim?.email), suggestion: claim?.suggestion || "" };
+      });
     return { adults: mapGroup("adults", config.adults), children: mapGroup("children", config.children), drawn: config.drawn };
   }
   const mapGroup = async (group: Group, names: string[]) => {
     const claims = await Promise.all(names.map((name) => kv.get<Claim>(claimKey(group, name))));
-    return names.map((name, i) => ({ name, claimed: Boolean(claims[i]?.email) }));
+    return names.map((name, i) => ({ name, claimed: Boolean(claims[i]?.email), suggestion: claims[i]?.suggestion || "" }));
   };
   const [adults, children] = await Promise.all([
     mapGroup("adults", config.adults),
@@ -149,7 +152,7 @@ export async function getClaim(group: Group, name: string): Promise<Claim | null
 }
 
 export async function setClaim(group: Group, name: string, email: string): Promise<Claim | null> {
-  const claim: Claim = { name: normalizeName(name), email, claimedAt: new Date().toISOString() };
+  const claim: Claim = { name: normalizeName(name), email, claimedAt: new Date().toISOString(), suggestion: "" };
   if (!hasKv) {
     const data = await readData();
     const key = claimKey(group, name);
@@ -160,6 +163,24 @@ export async function setClaim(group: Group, name: string, email: string): Promi
   }
   const ok = await kv.setnx(claimKey(group, name), claim);
   return ok ? claim : null;
+}
+
+export async function setSuggestion(group: Group, name: string, suggestion: string): Promise<Claim | null> {
+  if (!hasKv) {
+    const data = await readData();
+    const key = claimKey(group, name);
+    const existing = data.claims[key];
+    if (!existing) return null;
+    existing.suggestion = suggestion;
+    await writeData(data);
+    return existing;
+  }
+  const key = claimKey(group, name);
+  const existing = await kv.get<Claim>(key);
+  if (!existing) return null;
+  const updated: Claim = { ...existing, suggestion };
+  await kv.set(key, updated);
+  return updated;
 }
 
 export function isNameInGroup(config: Config, group: Group, name: string): string | null {

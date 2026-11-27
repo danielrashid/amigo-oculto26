@@ -87,6 +87,9 @@ export default function Home() {
   const [msg, setMsg] = useState<Msg>(null);
   const [activePrank, setActivePrank] = useState<PrankMessage | null>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const [suggestions, setSuggestions] = useState<Record<string, string>>({});
+  const [savingSuggestion, setSavingSuggestion] = useState<string | null>(null);
+  const [viewSuggestion, setViewSuggestion] = useState<{ name: string; suggestion: string } | null>(null);
 
   useEffect(() => {
     const onOrient = (e: DeviceOrientationEvent) => {
@@ -127,6 +130,21 @@ export default function Home() {
       await load();
     } catch (err) { setMsg({ type: "err", text: err instanceof Error ? err.message : "Erro ao enviar." }); }
     finally { setSubmitting(false); }
+  }
+
+  async function saveSuggestion(group: Group, name: string) {
+    const suggestion = (suggestions[name] || "").trim();
+    if (!suggestion) { setMsg({ type: "err", text: "Escreva uma sugestão de presente." }); return; }
+    setSavingSuggestion(name);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/suggestion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group, name, suggestion }) });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Falha ao salvar sugestão.");
+      setSuggestions((prev) => ({ ...prev, [name]: "" }));
+      await load();
+    } catch (err) { setMsg({ type: "err", text: err instanceof Error ? err.message : "Erro ao salvar." }); }
+    finally { setSavingSuggestion(null); }
   }
 
   function closeSheet() { setSelected(null); setActivePrank(null); setEmail(""); setMsg(null); }
@@ -174,18 +192,49 @@ export default function Home() {
             <section key={g.key} className="mb-5">
               <div className="flex items-center justify-between mb-2 px-1"><h2 className="text-sm font-black text-stone-700">{g.emoji} {g.title}</h2><span className="text-xs font-bold text-stone-500">{g.list.filter(p=>p.claimed).length}/{g.list.length}</span></div>
               <ul className="space-y-2.5">
-                {g.list.map((p) => (
-                  <li key={p.name}>
-                    <button type="button" disabled={p.claimed} onClick={() => { if (navigator.vibrate) navigator.vibrate(12); setSelected({ group: g.key, name: p.name }); setEmail(""); setMsg(null); setActivePrank(null); }}
-                      className={`w-full flex items-center justify-between p-3.5 rounded-2xl border text-left transition-all active:scale-[0.98] ${p.claimed ? "bg-emerald-50/85 border-emerald-200/80 opacity-90" : "bg-white/95 backdrop-blur-sm border-white shadow-sm hover:border-orange-200"}`}>
-                      <div className="flex items-center gap-3">
-                        <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-base shrink-0 ${p.claimed ? "bg-emerald-500 text-white" : "bg-gradient-to-br from-orange-100 to-amber-100 text-orange-700"}`}>{p.claimed ? "✓" : p.name.charAt(0).toUpperCase()}</div>
-                        <div><p className="font-bold text-stone-900 text-[15px]">{p.name}</p><p className="text-xs text-stone-500">{p.claimed ? "Segredo enviado por e-mail" : "Toque para participar"}</p></div>
-                      </div>
-                      {!p.claimed && <span className="px-3.5 py-1.5 rounded-full bg-stone-900 text-white text-xs font-bold shrink-0">Entrar →</span>}
-                    </button>
-                  </li>
-                ))}
+                {g.list.map((p) => {
+                  const hasSuggestion = Boolean(p.suggestion?.trim());
+                  return (
+                    <li key={p.name}>
+                      {p.claimed && hasSuggestion ? (
+                        <button type="button" onClick={() => setViewSuggestion({ name: p.name, suggestion: p.suggestion || "" })}
+                          className="w-full flex items-center justify-between p-3.5 rounded-2xl border text-left transition-all active:scale-[0.98] bg-emerald-50/85 border-emerald-200/80">
+                          <div className="flex items-center gap-3">
+                            <div className="w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-base shrink-0 bg-emerald-500 text-white">✓</div>
+                            <div>
+                              <p className="font-bold text-stone-900 text-[15px] flex items-center gap-2">{p.name} <span title="Sugestão de presente">🎁</span></p>
+                              <p className="text-xs text-emerald-700 font-medium">Clique para ver a sugestão</p>
+                            </div>
+                          </div>
+                          <span className="px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold shrink-0">🎁 Ver</span>
+                        </button>
+                      ) : p.claimed ? (
+                        <div className="w-full p-3.5 rounded-2xl border bg-emerald-50/85 border-emerald-200/80">
+                          <div className="flex items-center gap-3">
+                            <div className="w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-base shrink-0 bg-emerald-500 text-white">✓</div>
+                            <div>
+                              <p className="font-bold text-stone-900 text-[15px]">{p.name}</p>
+                              <p className="text-xs text-stone-500">Email confirmado - adicione sugestão de presente</p>
+                            </div>
+                          </div>
+                          <div className="mt-3 flex gap-2">
+                            <input value={suggestions[p.name] || ""} onChange={(e) => setSuggestions((prev) => ({ ...prev, [p.name]: e.target.value }))} maxLength={200} placeholder="Sugestão de presente para quem te tirou..." className="flex-1 px-3 py-2 rounded-xl bg-white border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                            <button type="button" disabled={savingSuggestion === p.name} onClick={() => saveSuggestion(g.key, p.name)} className="px-3 py-2 rounded-xl bg-stone-900 text-white text-xs font-bold disabled:opacity-60">{savingSuggestion === p.name ? "..." : "Salvar"}</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button type="button" onClick={() => { if (navigator.vibrate) navigator.vibrate(12); setSelected({ group: g.key, name: p.name }); setEmail(""); setMsg(null); setActivePrank(null); }}
+                          className="w-full flex items-center justify-between p-3.5 rounded-2xl border text-left transition-all active:scale-[0.98] bg-white/95 backdrop-blur-sm border-white shadow-sm hover:border-orange-200">
+                          <div className="flex items-center gap-3">
+                            <div className="w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-base shrink-0 bg-gradient-to-br from-orange-100 to-amber-100 text-orange-700">{p.name.charAt(0).toUpperCase()}</div>
+                            <div><p className="font-bold text-stone-900 text-[15px]">{p.name}</p><p className="text-xs text-stone-500">Toque para confirmar o e-mail</p></div>
+                          </div>
+                          <span className="px-3.5 py-1.5 rounded-full bg-stone-900 text-white text-xs font-bold shrink-0">Entrar →</span>
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
                 {g.list.length === 0 && <li className="text-sm text-stone-400 px-1">Nenhum participante.</li>}
               </ul>
             </section>
@@ -196,6 +245,17 @@ export default function Home() {
           <a href="/admin" className="inline-block mt-2 px-3 py-1.5 rounded-xl hover:bg-stone-200/60 hover:text-stone-800">Área do Organizador</a>
         </footer>
       </div>
+
+      {viewSuggestion && (
+        <div className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setViewSuggestion(null)}>
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl text-center">
+            <div className="text-4xl mb-3">🎁</div>
+            <h3 className="text-xl font-black text-stone-900">Sugestão de {viewSuggestion.name}</h3>
+            <p className="mt-3 text-stone-700 bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm">{viewSuggestion.suggestion}</p>
+            <button type="button" onClick={() => setViewSuggestion(null)} className="mt-5 w-full py-3 rounded-xl bg-stone-900 text-white font-bold">Fechar</button>
+          </div>
+        </div>
+      )}
 
       {selected && (
         <div className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-xs flex items-end justify-center" onClick={closeSheet}>

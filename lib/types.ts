@@ -10,11 +10,13 @@ export type Claim = {
   name: string;
   email: string;
   claimedAt: string;
+  suggestion?: string;
 };
 
 export type PublicParticipant = {
   name: string;
   claimed: boolean;
+  suggestion?: string;
 };
 
 export type PublicState = {
