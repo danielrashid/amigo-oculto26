@@ -46,3 +46,5 @@ next-env.d.ts
 dev.out.log
 amigo_oculto_na_casa_da_vov.html
 
+.vercel
+.env*

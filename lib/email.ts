@@ -45,7 +45,7 @@ export async function sendAssignmentEmail(params: {
     body: JSON.stringify({
       sender: { name: fromName, email: fromEmail },
       to: [{ email: params.to, name: params.giver }],
-      subject: "🎁 Seu amigo oculto chegou! - Casa da Vovó",
+      subject: "🎁 Amigo oculto do Natal! - Casa da Vovó",
       htmlContent,
     }),
   });
