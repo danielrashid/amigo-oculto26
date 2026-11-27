@@ -1,53 +1,108 @@
 "use client";
 
-import confetti from "canvas-confetti";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Group, PublicState } from "@/lib/types";
 
 type Msg = { type: "ok" | "err"; text: string } | null;
+interface PrankMessage { badge: string; title: string; sub: string; }
 
-function fireConfetti() {
-  const end = Date.now() + 1400;
-  const frame = () => {
-    confetti({ particleCount: 4, angle: 60, spread: 70, origin: { x: 0, y: 0.75 }, colors: ["#c85a32", "#4a6b53", "#f59e0b"] });
-    confetti({ particleCount: 4, angle: 120, spread: 70, origin: { x: 1, y: 0.75 }, colors: ["#c85a32", "#4a6b53", "#f59e0b"] });
-    if (Date.now() < end) requestAnimationFrame(frame);
+const PRANK_MESSAGES: PrankMessage[] = [
+  { badge: "🚨 PASSOU PERTO!", title: "Quase um iPhone 18 Pro Max!", sub: "Faltou só 1 pixel! Mas seu amigo secreto real já está no seu e-mail! 📩" },
+  { badge: "💸 QUASE MILIONÁRIO", title: "Quase um PIX de R$ 10.000!", sub: "O sistema travou no prêmio e sobrou o amigo oculto. Corre no seu e-mail! 😂" },
+  { badge: "✈️ QUASE FÉRIAS", title: "Quase 1 semana em Noronha!", sub: "A vovó não patrocinou, mas enviamos seu amigo secreto por e-mail. Confere lá! 🌴" },
+  { badge: "🚗 CHEIRO DE CARRO NOVO", title: "Quase um carro 0km!", sub: "Passou raspando! Seu amigo secreto verdadeiro já chegou no seu e-mail! 🎁" },
+  { badge: "🥩 CHURRASCO GARANTIDO", title: "Quase 1 ano de picanha grátis!", sub: "Hoje não deu, mas o nome do seu amigo secreto já foi pro seu e-mail! 🔥" },
+  { badge: "👑 PRÊMIO MÁXIMO", title: "Quase a herança da Vovó!", sub: "Calma que ela tá bem! Olha seu e-mail pra descobrir quem você tirou. ❤️" },
+];
+
+function PrankScratchCard({ prank, userEmail }: { prank: PrankMessage; userEmail: string }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const drawing = useRef(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+    const grad = ctx.createLinearGradient(0, 0, rect.width, rect.height);
+    grad.addColorStop(0, "#F59E0B"); grad.addColorStop(0.5, "#FDE68A"); grad.addColorStop(1, "#D97706");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, rect.width, rect.height);
+    ctx.fillStyle = "rgba(255,255,255,0.2)";
+    for (let i = 0; i < rect.width; i += 14) ctx.fillRect(i, 0, 2, rect.height);
+    ctx.fillStyle = "#78350F"; ctx.font = "800 15px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("✨ RASPE COM O DEDO ✨", rect.width / 2, rect.height / 2 - 8);
+    ctx.font = "600 11px system-ui, sans-serif"; ctx.fillStyle = "#92400E";
+    ctx.fillText("Descubra o que você tirou", rect.width / 2, rect.height / 2 + 12);
+  }, [prank]);
+
+  const scratch = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas || revealed) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath(); ctx.arc(clientX - rect.left, clientY - rect.top, 26, 0, Math.PI * 2); ctx.fill();
+    if (navigator.vibrate) navigator.vibrate(8);
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let clear = 0;
+    for (let i = 3; i < img.length; i += 16) if (img[i] < 128) clear++;
+    if (clear / (img.length / 16) > 0.45) {
+      setRevealed(true);
+      if (navigator.vibrate) navigator.vibrate([40, 30, 90]);
+    }
   };
-  frame();
-}
 
-function IconCheck() {
-  return <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M20 6 9 17l-5-5" /></svg>;
-}
-function IconChevron() {
-  return <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m9 18 6-6-6-6" /></svg>;
-}
-function IconX() {
-  return <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12" /></svg>;
-}
-function IconMail() {
-  return <svg className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg>;
+  return (
+    <div className="relative w-full min-h-[175px] rounded-2xl overflow-hidden select-none shadow-inner border-2 border-amber-300/80 bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50 flex flex-col items-center justify-center p-4 text-center">
+      <div className="flex flex-col items-center justify-center">
+        <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-900 text-[10px] font-black tracking-wider uppercase mb-1.5">{prank.badge}</span>
+        <p className="text-lg font-black text-stone-900 leading-tight">{prank.title}</p>
+        <p className="text-xs text-stone-600 mt-1.5 leading-snug max-w-[280px]">{prank.sub}</p>
+        <span className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full">✉️ Enviado para: {userEmail}</span>
+      </div>
+      <canvas ref={canvasRef} style={{ touchAction: "none" }}
+        onPointerDown={(e) => { drawing.current = true; scratch(e.clientX, e.clientY); }}
+        onPointerMove={(e) => { if (drawing.current) scratch(e.clientX, e.clientY); }}
+        onPointerUp={() => { drawing.current = false; }} onPointerLeave={() => { drawing.current = false; }}
+        className={`absolute inset-0 w-full h-full cursor-pointer transition-opacity duration-500 ${revealed ? "opacity-0 pointer-events-none" : "opacity-100"}`} />
+    </div>
+  );
 }
 
 export default function Home() {
   const [state, setState] = useState<PublicState | null>(null);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"todos" | Group>("todos");
   const [selected, setSelected] = useState<{ group: Group; name: string } | null>(null);
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
-  const [success, setSuccess] = useState<{ name: string; email: string; sent: boolean; devReceiver?: string } | null>(null);
+  const [activePrank, setActivePrank] = useState<PrankMessage | null>(null);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const onOrient = (e: DeviceOrientationEvent) => {
+      if (e.gamma != null && e.beta != null) setTilt({ x: Math.max(-14, Math.min(14, e.gamma / 2.5)), y: Math.max(-14, Math.min(14, (e.beta - 45) / 2.5)) });
+    };
+    window.addEventListener("deviceorientation", onOrient);
+    return () => window.removeEventListener("deviceorientation", onOrient);
+  }, []);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/state", { cache: "no-store" });
       if (!res.ok) throw new Error();
       setState((await res.json()) as PublicState);
-    } catch {
-      setMsg({ type: "err", text: "Não foi possível carregar a lista. Tente novamente." });
-    } finally {
-      setLoading(false);
-    }
+    } catch { setMsg({ type: "err", text: "Não foi possível carregar a lista. Tente novamente." }); }
+    finally { setLoading(false); }
   }, []);
 
   useEffect(() => { void (async () => { await load(); })(); }, [load]);
@@ -61,165 +116,118 @@ export default function Home() {
     e.preventDefault();
     if (!selected) return;
     setMsg(null);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setMsg({ type: "err", text: "Informe um email válido." });
-      return;
-    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setMsg({ type: "err", text: "Informe um email válido." }); return; }
     setSubmitting(true);
     try {
-      const res = await fetch("/api/claim", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ group: selected.group, name: selected.name, email }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; sent?: boolean; devReceiver?: string };
+      const res = await fetch("/api/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group: selected.group, name: selected.name, email }) });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error || "Falha ao enviar.");
-      setSuccess({ name: selected.name, email, sent: Boolean(data.sent), devReceiver: data.devReceiver });
-      setSelected(null);
-      setEmail("");
-      fireConfetti();
+      setActivePrank(PRANK_MESSAGES[Math.floor(Math.random() * PRANK_MESSAGES.length)]);
+      if (navigator.vibrate) navigator.vibrate([30, 40, 60]);
       await load();
-    } catch (err) {
-      setMsg({ type: "err", text: err instanceof Error ? err.message : "Erro ao enviar." });
-    } finally {
-      setSubmitting(false);
-    }
+    } catch (err) { setMsg({ type: "err", text: err instanceof Error ? err.message : "Erro ao enviar." }); }
+    finally { setSubmitting(false); }
   }
 
-  function renderGroup(group: Group, title: string, emoji: string, list: PublicState["adults"]) {
-    const groupConfirmed = list.filter((p) => p.claimed).length;
-    const isAdults = group === "adults";
-    return (
-      <section className="card-shadow flex flex-col rounded-3xl border border-stone-200/80 bg-white p-6 transition-transform duration-200 hover:-translate-y-0.5">
-        <div className="mb-4 flex items-center justify-between border-b border-cream-200 pb-4">
-          <div className="flex items-center gap-3">
-            <div className={`flex h-11 w-11 items-center justify-center rounded-2xl text-xl ${isAdults ? "bg-terracotta-500/10" : "bg-sage-600/10"}`}>{emoji}</div>
-            <div>
-              <h2 className="font-serif text-xl font-bold text-stone-900">{title}</h2>
-              <p className="text-xs text-stone-500">Toque no seu nome para participar</p>
-            </div>
-          </div>
-          <span className="rounded-full bg-cream-100 px-2.5 py-1 text-xs font-bold text-stone-600">{groupConfirmed}/{list.length}</span>
-        </div>
-        <div className="flex-grow space-y-2.5">
-          {list.length === 0 && <p className="py-8 text-center text-sm text-stone-400">Nenhum participante cadastrado.</p>}
-          {list.map((p) => p.claimed ? (
-            <div key={p.name} className="flex w-full items-center justify-between rounded-2xl border border-stone-200/80 bg-stone-100 p-3.5 text-stone-400 select-none">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-stone-200 text-sm font-bold">{p.name.charAt(0).toUpperCase()}</div>
-                <div><span className="block text-sm font-semibold line-through decoration-stone-300">{p.name}</span><span className="text-[11px]">Segredo já enviado</span></div>
-              </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-stone-200/80 px-2.5 py-1 text-xs font-semibold"><IconCheck /> Confirmado</span>
-            </div>
-          ) : (
-            <button key={p.name} type="button" onClick={() => { setSelected({ group, name: p.name }); setEmail(""); setMsg(null); }}
-              className={`group flex w-full items-center justify-between rounded-2xl border border-stone-200 bg-cream-50/70 p-3.5 text-stone-800 transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] ${isAdults ? "hover:border-terracotta-500 hover:bg-terracotta-500/5" : "hover:border-sage-600 hover:bg-sage-600/5"}`}>
-              <div className="flex items-center gap-3">
-                <div className={`flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold transition-transform group-hover:scale-105 ${isAdults ? "bg-terracotta-500/15 text-terracotta-700" : "bg-sage-600/15 text-sage-700"}`}>{p.name.charAt(0).toUpperCase()}</div>
-                <div className="text-left"><span className="block text-sm font-bold">{p.name}</span><span className="text-[11px] text-stone-500">Receber por email</span></div>
-              </div>
-              <span className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-bold text-stone-700 transition-colors group-hover:border-stone-900 group-hover:bg-stone-900 group-hover:text-white">Participar <IconChevron /></span>
-            </button>
-          ))}
-        </div>
-      </section>
-    );
-  }
+  function closeSheet() { setSelected(null); setActivePrank(null); setEmail(""); setMsg(null); }
+
+  const groups: { key: Group; title: string; emoji: string; list: PublicState["adults"] }[] = state ? [
+    { key: "adults", title: "Turma dos Adultos", emoji: "☕", list: state.adults },
+    { key: "children", title: "Turma das Crianças", emoji: "🎈", list: state.children },
+  ] : [];
+  const visibleGroups = groups.filter((g) => filter === "todos" || filter === g.key);
 
   return (
-    <div className="flex min-h-screen flex-col justify-between overflow-x-hidden">
-      <div className="h-2 w-full bg-gradient-to-r from-terracotta-500 via-amber-500 to-sage-600" />
-      <header className="mx-auto w-full max-w-5xl px-4 pt-8 pb-4 text-center sm:pt-12">
-        <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-200/80 bg-amber-100/80 px-4 py-1.5 text-xs font-semibold text-amber-900 shadow-sm sm:text-sm">
-          <span>🎄</span><span>Edição Especial da Família - Casa da Vovó</span>
-        </div>
-        <h1 className="mb-3 font-serif text-4xl font-bold leading-tight tracking-tight text-stone-900 sm:text-6xl">
-          Amigo Oculto da <span className="text-terracotta-600 underline decoration-amber-300 decoration-4 underline-offset-4">Casa da Vovó</span>
-        </h1>
-        <p className="mx-auto max-w-2xl text-sm leading-relaxed text-stone-600 sm:text-lg">
-          Cada um escolhe seu nome, coloca o email e recebe o segredo na hora. Simples, rápido e sem estragar a surpresa.
-        </p>
-        <div className="mx-auto mt-8 grid max-w-3xl gap-3 sm:grid-cols-3">
-          {[{ n: "1", t: "Escolha seu nome", d: "Ache seu nome na lista" }, { n: "2", t: "Coloque seu email", d: "Só você vai receber" }, { n: "3", t: "Receba o segredo", d: "Guarde até a troca" }].map((s) => (
-            <div key={s.n} className="card-shadow rounded-2xl border border-stone-200/70 bg-white/90 p-4 text-left">
-              <div className="mb-2 flex h-7 w-7 items-center justify-center rounded-full bg-terracotta-500 text-xs font-bold text-white">{s.n}</div>
-              <p className="text-sm font-bold text-stone-800">{s.t}</p><p className="text-xs text-stone-500">{s.d}</p>
-            </div>
+    <main className="min-h-dvh bg-[#FAF6F0] text-stone-900 relative overflow-x-hidden pb-16 selection:bg-orange-200">
+      <div aria-hidden style={{ transform: `translate3d(${tilt.x * 1.5}px, ${tilt.y * 1.5}px, 0)` }} className="pointer-events-none fixed -top-24 -left-20 w-72 h-72 rounded-full bg-orange-300/35 blur-3xl transition-transform duration-300 ease-out" />
+      <div aria-hidden style={{ transform: `translate3d(${-tilt.x * 1.5}px, ${-tilt.y * 1.5}px, 0)` }} className="pointer-events-none fixed top-1/2 -right-24 w-80 h-80 rounded-full bg-amber-300/30 blur-3xl transition-transform duration-300 ease-out" />
+
+      <div className="relative z-10 max-w-md mx-auto px-4 pt-8">
+        <header className="text-center mb-6">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/10 text-orange-700 text-xs font-bold tracking-wide mb-3">🎄 Natal 2026 • Casa da Vovó</span>
+          <h1 className="text-3xl font-black tracking-tight leading-tight text-stone-900">
+            Amigo Oculto de <span className="bg-gradient-to-r from-orange-600 via-amber-500 to-rose-600 bg-clip-text text-transparent">Natal</span>
+          </h1>
+          <p className="text-sm text-stone-600 mt-2">Escolha seu nome, confirme seu e-mail e raspe seu bilhete premiado.</p>
+        </header>
+
+        <section className="bg-white/85 backdrop-blur-md border border-white rounded-2xl p-4 shadow-sm mb-5">
+          <div className="flex justify-between items-center text-xs font-bold mb-2">
+            <span className="text-stone-700">🎁 Família confirmada</span>
+            <span className="text-orange-600">{confirmed} de {total} ({pct}%)</span>
+          </div>
+          <div className="w-full h-2.5 bg-stone-200/80 rounded-full overflow-hidden">
+            <div className="h-full bg-gradient-to-r from-orange-500 via-amber-500 to-emerald-500 rounded-full transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
+          </div>
+        </section>
+
+        <div className="grid grid-cols-3 gap-1.5 bg-stone-200/60 p-1 rounded-xl mb-4 text-xs font-bold">
+          {([{ id: "todos", label: "Todos" }, { id: "adults", label: "☕ Adultos" }, { id: "children", label: "🎈 Crianças" }] as const).map((tab) => (
+            <button key={tab.id} type="button" onClick={() => setFilter(tab.id)} className={`py-2 rounded-lg transition-all ${filter === tab.id ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:text-stone-900"}`}>{tab.label}</button>
           ))}
         </div>
-        <div className="card-shadow mx-auto mt-6 max-w-md rounded-2xl border border-stone-200/80 bg-white p-4">
-          <div className="mb-2 flex items-center justify-between text-xs font-semibold text-stone-600">
-            <span>🎁 Família confirmada</span><span className="font-bold text-terracotta-600">{confirmed} de {total} ({pct}%)</span>
-          </div>
-          <div className="h-3 w-full overflow-hidden rounded-full bg-cream-200">
-            <div className="h-3 rounded-full bg-gradient-to-r from-terracotta-500 via-amber-500 to-sage-600 transition-all duration-700" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
-      </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-grow px-4 py-6">
-        {msg && <div className={`mb-6 rounded-2xl border px-4 py-3 text-sm ${msg.type === "ok" ? "border-sage-600/30 bg-sage-50 text-sage-700" : "border-red-200 bg-red-50 text-red-700"}`}>{msg.text}</div>}
+        {msg && <div className={`mb-4 rounded-2xl border px-4 py-3 text-sm ${msg.type === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-700"}`}>{msg.text}</div>}
         {loading ? <p className="py-16 text-center text-stone-500">Carregando lista...</p>
-          : !state || total === 0 ? <div className="card-shadow rounded-3xl border border-stone-200/80 bg-white p-10 text-center text-stone-500">O organizador ainda não cadastrou os participantes.</div>
-          : <div className="grid grid-cols-1 gap-6 md:grid-cols-2 sm:gap-8">{renderGroup("adults", "Turma dos Adultos", "☕", state.adults)}{renderGroup("children", "Turma das Crianças", "🎈", state.children)}</div>}
-        <div className="mt-8 flex flex-col items-center gap-4 rounded-2xl border border-cream-200 bg-cream-100/80 p-5 text-center sm:flex-row sm:text-left">
-          <div className="shrink-0 text-4xl">👵❤️</div>
-          <div className="text-sm text-stone-600"><p className="font-bold text-stone-800">Recadinho da Vovó:</p><p>Depois que você cadastrar seu email, seu nome fica cinza para ninguém clicar no seu lugar. O segredo chega no seu email — não conta pra ninguém!</p></div>
-        </div>
-      </main>
+          : !state || total === 0 ? <div className="rounded-3xl border border-stone-200/80 bg-white p-10 text-center text-stone-500 shadow-sm">O organizador ainda não cadastrou os participantes.</div>
+          : visibleGroups.map((g) => (
+            <section key={g.key} className="mb-5">
+              <div className="flex items-center justify-between mb-2 px-1"><h2 className="text-sm font-black text-stone-700">{g.emoji} {g.title}</h2><span className="text-xs font-bold text-stone-500">{g.list.filter(p=>p.claimed).length}/{g.list.length}</span></div>
+              <ul className="space-y-2.5">
+                {g.list.map((p) => (
+                  <li key={p.name}>
+                    <button type="button" disabled={p.claimed} onClick={() => { if (navigator.vibrate) navigator.vibrate(12); setSelected({ group: g.key, name: p.name }); setEmail(""); setMsg(null); setActivePrank(null); }}
+                      className={`w-full flex items-center justify-between p-3.5 rounded-2xl border text-left transition-all active:scale-[0.98] ${p.claimed ? "bg-emerald-50/85 border-emerald-200/80 opacity-90" : "bg-white/95 backdrop-blur-sm border-white shadow-sm hover:border-orange-200"}`}>
+                      <div className="flex items-center gap-3">
+                        <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-base shrink-0 ${p.claimed ? "bg-emerald-500 text-white" : "bg-gradient-to-br from-orange-100 to-amber-100 text-orange-700"}`}>{p.claimed ? "✓" : p.name.charAt(0).toUpperCase()}</div>
+                        <div><p className="font-bold text-stone-900 text-[15px]">{p.name}</p><p className="text-xs text-stone-500">{p.claimed ? "Segredo enviado por e-mail" : "Toque para participar"}</p></div>
+                      </div>
+                      {!p.claimed && <span className="px-3.5 py-1.5 rounded-full bg-stone-900 text-white text-xs font-bold shrink-0">Entrar →</span>}
+                    </button>
+                  </li>
+                ))}
+                {g.list.length === 0 && <li className="text-sm text-stone-400 px-1">Nenhum participante.</li>}
+              </ul>
+            </section>
+          ))}
 
-      <footer className="mx-auto mt-6 flex w-full max-w-5xl flex-col items-center justify-between gap-4 border-t border-stone-200/60 px-4 py-6 text-xs text-stone-500 sm:flex-row">
-        <p>Feito com carinho para o encontro da família ❤️</p>
-        <a href="/admin" className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 transition-colors hover:bg-stone-200/60 hover:text-stone-800">
-          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-          Área do Organizador
-        </a>
-      </footer>
+        <footer className="mt-8 text-center text-xs text-stone-500">
+          <p>Feito com carinho para o Natal da família ❤️</p>
+          <a href="/admin" className="inline-block mt-2 px-3 py-1.5 rounded-xl hover:bg-stone-200/60 hover:text-stone-800">Área do Organizador</a>
+        </footer>
+      </div>
 
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 p-4 backdrop-blur-sm">
-          <div className="card-shadow w-full max-w-md rounded-3xl border border-stone-100 bg-white p-6 sm:p-7">
-            <div className="mb-4 flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className={`flex h-12 w-12 items-center justify-center rounded-2xl font-serif text-xl font-bold text-white shadow-md ${selected.group === "adults" ? "bg-terracotta-500" : "bg-sage-600"}`}>{selected.name.charAt(0).toUpperCase()}</div>
+        <div className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-xs flex items-end justify-center" onClick={closeSheet}>
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="w-10 h-1.5 bg-stone-300 rounded-full mx-auto mb-5" />
+            {!activePrank ? (
+              <form onSubmit={submit} className="space-y-4">
                 <div>
-                  <span className="rounded-md bg-cream-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-stone-600">{selected.group === "adults" ? "Turma dos Adultos" : "Turma das Crianças"}</span>
-                  <h3 className="font-serif text-2xl font-bold text-stone-900">{selected.name}</h3>
+                  <span className="text-xs font-bold uppercase tracking-wider text-orange-600">Confirmar participação</span>
+                  <h2 className="text-2xl font-black text-stone-900 mt-0.5">Olá, {selected.name}! 👋</h2>
+                  <p className="text-sm text-stone-500 mt-1">Digite seu e-mail para receber quem você tirou em segredo.</p>
                 </div>
+                <div>
+                  <label htmlFor="email" className="block text-xs font-bold text-stone-700 mb-1.5">Seu melhor e-mail</label>
+                  <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" className="w-full px-4 py-3.5 rounded-xl bg-stone-100 border border-stone-200 text-[16px] focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white" />
+                </div>
+                {msg?.type === "err" && <p className="text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-2 rounded-lg">{msg.text}</p>}
+                <button type="submit" disabled={submitting} className="w-full py-4 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 text-white font-extrabold text-base shadow-lg shadow-orange-500/25 active:scale-[0.98] transition-transform disabled:opacity-60">{submitting ? "Sorteando e enviando..." : "Receber meu segredo 🎁"}</button>
+              </form>
+            ) : (
+              <div className="space-y-4 text-center">
+                <div>
+                  <h2 className="text-xl font-black text-stone-900">Bilhete liberado, {selected.name}! 🎉</h2>
+                  <p className="text-xs text-stone-500 mt-0.5">Passe o dedo no cartão dourado abaixo para revelar:</p>
+                </div>
+                <PrankScratchCard prank={activePrank} userEmail={email} />
+                <button type="button" onClick={closeSheet} className="w-full py-3.5 rounded-xl bg-stone-900 text-white font-bold text-sm active:scale-[0.98] transition-transform">Fechar e ir pro meu e-mail</button>
               </div>
-              <button onClick={() => setSelected(null)} className="rounded-full p-2 text-stone-400 hover:bg-stone-100 hover:text-stone-700"><IconX /></button>
-            </div>
-            <p className="mb-5 text-sm leading-relaxed text-stone-600">Oi, <strong className="text-stone-800">{selected.name}</strong>! Digite o email onde você quer receber quem tirou no amigo oculto.</p>
-            <form onSubmit={submit} className="space-y-4">
-              <div>
-                <label htmlFor="email" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-stone-600">Seu Melhor Email</label>
-                <div className="relative"><IconMail /><input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="exemplo@email.com" className="w-full rounded-xl border border-stone-300 py-3 pr-4 pl-11 text-sm text-stone-800 outline-none transition-all focus:border-terracotta-500 focus:ring-2 focus:ring-terracotta-500/20" /></div>
-              </div>
-              <div className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50 p-3 text-xs text-amber-900"><span className="mt-0.5 shrink-0">⚠️</span><span>Confira bem o email! Depois de confirmar, seu nome fica cinza na lista.</span></div>
-              {msg?.type === "err" && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{msg.text}</p>}
-              <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setSelected(null)} className="flex-1 rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold text-stone-700 hover:bg-stone-50">Cancelar</button>
-                <button type="submit" disabled={submitting} className="flex-1 rounded-xl bg-terracotta-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-terracotta-500/30 hover:bg-terracotta-600 disabled:opacity-60">{submitting ? "Enviando..." : "Confirmar e Receber 🎁"}</button>
-              </div>
-            </form>
+            )}
           </div>
         </div>
       )}
-
-      {success && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/55 p-4 backdrop-blur-sm">
-          <div className="card-shadow w-full max-w-md rounded-3xl border border-stone-100 bg-white p-7 text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-sage-100 text-3xl">🎉</div>
-            <h3 className="font-serif text-3xl font-bold text-stone-900">Tudo certo, {success.name}!</h3>
-            <p className="mt-3 text-sm leading-relaxed text-stone-600">
-              {success.sent
-                ? <>Enviamos seu amigo oculto para <strong className="text-stone-800">{success.email}</strong>. Confira a caixa de entrada e o spam.</>
-                : <><span className="font-semibold text-amber-700">Modo teste (sem Brevo):</span> você tirou <strong className="text-terracotta-600">{success.devReceiver}</strong>.</>}
-            </p>
-            <div className="mt-5 rounded-2xl bg-cream-100 p-4 text-sm text-stone-700">🤫 Guarde segredo até a hora da troca na casa da vovó!</div>
-            <button onClick={() => setSuccess(null)} className="mt-6 w-full rounded-xl bg-stone-900 px-6 py-3 text-sm font-semibold text-white hover:bg-stone-800">Fechar</button>
-          </div>
-        </div>
-      )}
-    </div>
+    </main>
   );
 }

@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Este nome já foi selecionado." }, { status: 409 });
     }
 
-    return NextResponse.json({ ok: true, sent: mail.sent, devReceiver: mail.devReceiver });
+    return NextResponse.json({ ok: true, sent: mail.sent });
   } catch (e) {
     console.error(e);
     const message = e instanceof Error ? e.message : "Falha ao processar.";

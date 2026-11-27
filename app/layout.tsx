@@ -15,8 +15,28 @@ const sans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Amigo Oculto na Casa da Vovó",
-  description: "Sorteio de amigo oculto da família - Casa da Vovó",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://amigo-oculto-na-vovo.vercel.app"),
+  title: "Amigo Oculto de Natal - Casa da Vovó",
+  description: "Entre, escolha seu nome e receba por email quem você tirou no Amigo Oculto de Natal da família.",
+  openGraph: {
+    title: "Amigo Oculto de Natal - Casa da Vovó",
+    description: "Escolha seu nome, confirme seu email e receba seu amigo secreto em segredo. 🎄🎁",
+    url: "/",
+    siteName: "Amigo Oculto da Vovó",
+    locale: "pt_BR",
+    type: "website",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Amigo Oculto de Natal - Casa da Vovó" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Amigo Oculto de Natal - Casa da Vovó",
+    description: "Escolha seu nome, confirme seu email e receba seu amigo secreto em segredo. 🎄🎁",
+    images: ["/opengraph-image"],
+  },
+  icons: {
+    icon: [{ url: "/icon", type: "image/png" }],
+    apple: [{ url: "/apple-icon", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({
