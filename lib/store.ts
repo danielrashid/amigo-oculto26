@@ -18,7 +18,7 @@ function claimKey(group: Group, name: string): string {
 }
 
 function defaultConfig(): Config {
-  return { adults: [], children: [], drawn: false };
+  return { adults: [], children: [], drawn: false, drawnAdults: false, drawnChildren: false };
 }
 
 async function readData(): Promise<StoreData> {
@@ -40,15 +40,20 @@ async function writeData(data: StoreData): Promise<void> {
   await fs.writeFile(DATA_FILE, JSON.stringify(data, null, 2), "utf8");
 }
 
+function normalizeConfig(config?: Partial<Config> | null): Config {
+  const adults = Array.isArray(config?.adults) ? config!.adults : [];
+  const children = Array.isArray(config?.children) ? config!.children : [];
+  const legacy = config as Partial<Config> & { drawn?: boolean };
+  const drawnAdults = Boolean(legacy.drawnAdults ?? legacy.drawn);
+  const drawnChildren = Boolean(legacy.drawnChildren ?? legacy.drawn);
+  return { adults, children, drawn: drawnAdults && drawnChildren, drawnAdults, drawnChildren };
+}
+
 export async function getConfig(): Promise<Config> {
-  if (!hasKv) return (await readData()).config;
+  if (!hasKv) return normalizeConfig((await readData()).config);
   const config = await kv.get<Config>(CONFIG_KEY);
   if (!config) return defaultConfig();
-  return {
-    adults: Array.isArray(config.adults) ? config.adults : [],
-    children: Array.isArray(config.children) ? config.children : [],
-    drawn: Boolean(config.drawn),
-  };
+  return normalizeConfig(config);
 }
 
 function cleanNames(names: unknown): string[] {
@@ -70,7 +75,12 @@ function cleanNames(names: unknown): string[] {
 export async function saveConfig(adultsRaw: unknown, childrenRaw: unknown): Promise<Config> {
   const adults = cleanNames(adultsRaw);
   const children = cleanNames(childrenRaw);
-  const config: Config = { adults, children, drawn: false };
+  const prev = await getConfig();
+  const sameAdults = JSON.stringify(prev.adults) === JSON.stringify(adults);
+  const sameChildren = JSON.stringify(prev.children) === JSON.stringify(children);
+  const drawnAdults = sameAdults ? prev.drawnAdults : false;
+  const drawnChildren = sameChildren ? prev.drawnChildren : false;
+  const config: Config = { adults, children, drawnAdults, drawnChildren, drawn: drawnAdults && drawnChildren };
 
   const keepForGroup = (group: Group, names: string[], claims: Record<string, Claim>) => {
     const allowed = new Set(names.map((n) => claimKey(group, n)));
@@ -81,14 +91,21 @@ export async function saveConfig(adultsRaw: unknown, childrenRaw: unknown): Prom
 
   if (!hasKv) {
     const data = await readData();
-    keepForGroup("adults", adults, data.claims);
-    keepForGroup("children", children, data.claims);
-    await writeData({ config, assignments: null, claims: data.claims });
+    if (!sameAdults) keepForGroup("adults", adults, data.claims);
+    if (!sameChildren) keepForGroup("children", children, data.claims);
+    const assignments = { ...(data.assignments ?? {}) };
+    if (!sameAdults) for (const n of prev.adults) delete assignments[nameKey(n)];
+    if (!sameChildren) for (const n of prev.children) delete assignments[nameKey(n)];
+    await writeData({ config, assignments: Object.keys(assignments).length ? assignments : null, claims: data.claims });
     return config;
   }
 
   await kv.set(CONFIG_KEY, config);
-  await kv.del(ASSIGNMENTS_KEY);
+  const assignments = (await kv.get<Record<string, string>>(ASSIGNMENTS_KEY)) ?? {};
+  if (!sameAdults) for (const n of prev.adults) delete assignments[nameKey(n)];
+  if (!sameChildren) for (const n of prev.children) delete assignments[nameKey(n)];
+  if (Object.keys(assignments).length) await kv.set(ASSIGNMENTS_KEY, assignments); else await kv.del(ASSIGNMENTS_KEY);
+
   const keys: string[] = [];
   let cursor = 0;
   do {
@@ -96,7 +113,10 @@ export async function saveConfig(adultsRaw: unknown, childrenRaw: unknown): Prom
     cursor = Number(next);
     keys.push(...batch);
   } while (cursor !== 0);
-  const allowed = new Set([...adults.map((n) => claimKey("adults", n)), ...children.map((n) => claimKey("children", n))]);
+  const allowed = new Set<string>();
+  if (sameAdults) prev.adults.forEach((n) => allowed.add(claimKey("adults", n))); else adults.forEach((n) => allowed.add(claimKey("adults", n)));
+  if (sameChildren) prev.children.forEach((n) => allowed.add(claimKey("children", n))); else children.forEach((n) => allowed.add(claimKey("children", n)));
+  // keep only claims for names currently in each group; when group unchanged, this keeps its claims
   const toDelete = keys.filter((k) => !allowed.has(k));
   if (toDelete.length) await kv.del(...toDelete);
   return config;
@@ -111,7 +131,7 @@ export async function getPublicState(): Promise<PublicState> {
         const claim = data.claims[claimKey(group, name)];
         return { name, claimed: Boolean(claim?.email), suggestion: claim?.suggestion || "" };
       });
-    return { adults: mapGroup("adults", config.adults), children: mapGroup("children", config.children), drawn: config.drawn };
+    return { adults: mapGroup("adults", config.adults), children: mapGroup("children", config.children), drawn: config.drawn, drawnAdults: config.drawnAdults, drawnChildren: config.drawnChildren };
   }
   const mapGroup = async (group: Group, names: string[]) => {
     const claims = await Promise.all(names.map((name) => kv.get<Claim>(claimKey(group, name))));
@@ -121,37 +141,42 @@ export async function getPublicState(): Promise<PublicState> {
     mapGroup("adults", config.adults),
     mapGroup("children", config.children),
   ]);
-  return { adults, children, drawn: config.drawn };
+  return { adults, children, drawn: config.drawn, drawnAdults: config.drawnAdults, drawnChildren: config.drawnChildren };
 }
 
-export async function ensureDrawn(): Promise<Record<string, string>> {
+export async function ensureDrawn(group: Group): Promise<Record<string, string>> {
+  const groupNames = (config: Config) => group === "adults" ? config.adults : config.children;
+  const isDrawn = (config: Config) => group === "adults" ? config.drawnAdults : config.drawnChildren;
+  const setDrawn = (config: Config, value: boolean): Config => {
+    const next = group === "adults" ? { ...config, drawnAdults: value } : { ...config, drawnChildren: value };
+    return { ...next, drawn: next.drawnAdults && next.drawnChildren };
+  };
+  const hasGroupAssignments = (assignments: Record<string, string>, names: string[]) => names.length >= 3 && names.every((n) => Boolean(assignments[nameKey(n)]));
+
   if (!hasKv) {
     const data = await readData();
-    if (data.assignments) return data.assignments;
-    const config = data.config;
-    if (config.adults.length < 3 || config.children.length < 3) {
-      throw new Error("Cada grupo precisa ter pelo menos 3 participantes antes do sorteio.");
+    const config = normalizeConfig(data.config);
+    const names = groupNames(config);
+    if (names.length < 3) throw new Error(`O grupo ${group === "adults" ? "de adultos" : "das crianças"} precisa ter pelo menos 3 participantes.`);
+    const assignments = { ...(data.assignments ?? {}) };
+    if (!isDrawn(config) || !hasGroupAssignments(assignments, names)) {
+      Object.assign(assignments, createAssignments(names));
+      data.config = setDrawn(config, true);
     }
-    const assignments = { ...createAssignments(config.adults), ...createAssignments(config.children) };
     data.assignments = assignments;
-    data.config = { ...config, drawn: true };
     await writeData(data);
     return assignments;
   }
 
-  const existing = await kv.get<Record<string, string>>(ASSIGNMENTS_KEY);
-  if (existing && typeof existing === "object") return existing;
   const config = await getConfig();
-  if (config.adults.length < 3 || config.children.length < 3) {
-    throw new Error("Cada grupo precisa ter pelo menos 3 participantes antes do sorteio.");
+  const names = groupNames(config);
+  if (names.length < 3) throw new Error(`O grupo ${group === "adults" ? "de adultos" : "das crianças"} precisa ter pelo menos 3 participantes.`);
+  const assignments = (await kv.get<Record<string, string>>(ASSIGNMENTS_KEY)) ?? {};
+  if (!isDrawn(config) || !hasGroupAssignments(assignments, names)) {
+    Object.assign(assignments, createAssignments(names));
+    await kv.set(ASSIGNMENTS_KEY, assignments);
+    await kv.set(CONFIG_KEY, setDrawn(config, true));
   }
-  const assignments = { ...createAssignments(config.adults), ...createAssignments(config.children) };
-  const set = await kv.setnx(ASSIGNMENTS_KEY, assignments);
-  if (!set) {
-    const after = await kv.get<Record<string, string>>(ASSIGNMENTS_KEY);
-    if (after) return after;
-  }
-  await kv.set(CONFIG_KEY, { ...config, drawn: true });
   return assignments;
 }
 

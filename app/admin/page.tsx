@@ -62,12 +62,12 @@ export default function AdminPage() {
     await loadAll();
   }
 
-  async function drawNow() {
+  async function drawNow(group?: "adults" | "children") {
     setMsg(""); setErr("");
-    const res = await fetch("/api/admin/draw", { method: "POST" });
+    const res = await fetch("/api/admin/draw", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(group ? { group } : {}) });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) return setErr(data.error || "Falha ao sortear.");
-    setMsg("Sorteio gerado com sucesso.");
+    setMsg(group ? `Sorteio de ${group === "adults" ? "adultos" : "crianças"} gerado.` : "Sorteio gerado com sucesso.");
     await loadAll();
   }
 
@@ -115,7 +115,7 @@ export default function AdminPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="card-shadow rounded-2xl border border-stone-200/80 bg-white p-5"><p className="text-xs font-bold uppercase tracking-wider text-stone-500">Adultos</p><p className="mt-1 font-serif text-3xl font-bold text-terracotta-600">{a.done}/{a.total}</p><p className="text-xs text-stone-500">{a.pending} pendente(s)</p></div>
               <div className="card-shadow rounded-2xl border border-stone-200/80 bg-white p-5"><p className="text-xs font-bold uppercase tracking-wider text-stone-500">Crianças</p><p className="mt-1 font-serif text-3xl font-bold text-sage-600">{c.done}/{c.total}</p><p className="text-xs text-stone-500">{c.pending} pendente(s)</p></div>
-              <div className="card-shadow rounded-2xl border border-stone-200/80 bg-white p-5"><p className="text-xs font-bold uppercase tracking-wider text-stone-500">Sorteio</p><p className={`mt-1 font-serif text-3xl font-bold ${state?.drawn ? "text-sage-600" : "text-amber-600"}`}>{state?.drawn ? "Gerado" : "Pendente"}</p><p className="text-xs text-stone-500">{state?.drawn ? "atribuições criadas" : "gera ao confirmar/sortear"}</p></div>
+              <div className="card-shadow rounded-2xl border border-stone-200/80 bg-white p-5"><p className="text-xs font-bold uppercase tracking-wider text-stone-500">Sorteio</p><p className={`mt-1 font-serif text-2xl font-bold ${state?.drawn ? "text-sage-600" : "text-amber-600"}`}>{state?.drawn ? "Completo" : "Parcial"}</p><p className="text-xs text-stone-500">Adultos: {state?.drawnAdults ? "ok" : "pendente"} · Crianças: {state?.drawnChildren ? "ok" : "pendente"}</p></div>
             </div>
 
             <div className="card-shadow rounded-3xl border border-stone-200/80 bg-white p-6 sm:p-8">
@@ -150,10 +150,11 @@ export default function AdminPage() {
               {err && <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{err}</p>}
               <div className="mt-5 flex flex-wrap gap-3">
                 <button type="submit" className="rounded-xl bg-terracotta-500 px-6 py-3 text-sm font-semibold text-white shadow-md hover:bg-terracotta-600">Salvar listas</button>
-                <button type="button" onClick={drawNow} className="rounded-xl bg-sage-600 px-6 py-3 text-sm font-semibold text-white shadow-md hover:bg-sage-700">Gerar sorteio agora</button>
+                <button type="button" onClick={() => drawNow("adults")} className="rounded-xl bg-sage-600 px-6 py-3 text-sm font-semibold text-white shadow-md hover:bg-sage-700">Sortear adultos</button>
+                <button type="button" onClick={() => drawNow("children")} className="rounded-xl bg-amber-600 px-6 py-3 text-sm font-semibold text-white shadow-md hover:bg-amber-700">Sortear crianças</button>
                 <button type="button" onClick={logout} className="rounded-xl border border-stone-300 px-6 py-3 text-sm font-semibold text-stone-700 hover:bg-stone-50">Sair</button>
               </div>
-              <p className="mt-4 text-xs text-stone-500">Salvar listas reseta o sorteio; confirmações de nomes que continuarem são mantidas. Adultos e crianças são sorteados separadamente e as listas são independentes.</p>
+              <p className="mt-4 text-xs text-stone-500">Listas são independentes: editar adultos não mexe nas confirmações/sorteio das crianças, e vice-versa. Ao alterar um grupo, só o sorteio desse grupo é resetado; nomes que permanecerem mantêm confirmação.</p>
             </form>
           </div>
         )}

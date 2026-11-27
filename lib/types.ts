@@ -4,6 +4,8 @@ export type Config = {
   adults: string[];
   children: string[];
   drawn: boolean;
+  drawnAdults: boolean;
+  drawnChildren: boolean;
 };
 
 export type Claim = {
@@ -23,4 +25,6 @@ export type PublicState = {
   adults: PublicParticipant[];
   children: PublicParticipant[];
   drawn: boolean;
+  drawnAdults: boolean;
+  drawnChildren: boolean;
 };

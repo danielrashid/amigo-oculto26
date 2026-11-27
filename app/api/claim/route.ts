@@ -32,7 +32,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Este nome já foi selecionado." }, { status: 409 });
     }
 
-    const assignments = await ensureDrawn();
+    const assignments = await ensureDrawn(group);
     const receiver = assignments[nameKey(canonical)];
     if (!receiver) {
       return NextResponse.json({ error: "Sorteio indisponível para este nome." }, { status: 500 });
