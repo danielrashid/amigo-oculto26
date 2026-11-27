@@ -39,7 +39,7 @@ function PrankScratchCard({ prank, userEmail }: { prank: PrankMessage; userEmail
     ctx.fillStyle = "#78350F"; ctx.font = "800 15px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("✨ RASPE COM O DEDO ✨", rect.width / 2, rect.height / 2 - 8);
     ctx.font = "600 11px system-ui, sans-serif"; ctx.fillStyle = "#92400E";
-    ctx.fillText("Descubra o que você tirou", rect.width / 2, rect.height / 2 + 12);
+    ctx.fillText("Descubra o que você ganhou", rect.width / 2, rect.height / 2 + 12);
   }, [prank]);
 
   const scratch = (clientX: number, clientY: number) => {
@@ -219,7 +219,7 @@ export default function Home() {
               <div className="space-y-4 text-center">
                 <div>
                   <h2 className="text-xl font-black text-stone-900">Bilhete liberado, {selected.name}! 🎉</h2>
-                  <p className="text-xs text-stone-500 mt-0.5">Passe o dedo no cartão dourado abaixo para revelar:</p>
+                  <p className="text-xs text-stone-500 mt-0.5">Passe o dedo no cartão dourado abaixo para revelar seu prêmio:</p>
                 </div>
                 <PrankScratchCard prank={activePrank} userEmail={email} />
                 <button type="button" onClick={closeSheet} className="w-full py-3.5 rounded-xl bg-stone-900 text-white font-bold text-sm active:scale-[0.98] transition-transform">Fechar e ir pro meu e-mail</button>
