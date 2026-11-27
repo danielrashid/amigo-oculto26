@@ -72,8 +72,18 @@ export async function saveConfig(adultsRaw: unknown, childrenRaw: unknown): Prom
   const children = cleanNames(childrenRaw);
   const config: Config = { adults, children, drawn: false };
 
+  const keepForGroup = (group: Group, names: string[], claims: Record<string, Claim>) => {
+    const allowed = new Set(names.map((n) => claimKey(group, n)));
+    for (const key of Object.keys(claims)) {
+      if (key.startsWith(`amigo:claim:${group}:`) && !allowed.has(key)) delete claims[key];
+    }
+  };
+
   if (!hasKv) {
-    await writeData({ config, assignments: null, claims: {} });
+    const data = await readData();
+    keepForGroup("adults", adults, data.claims);
+    keepForGroup("children", children, data.claims);
+    await writeData({ config, assignments: null, claims: data.claims });
     return config;
   }
 
@@ -86,7 +96,9 @@ export async function saveConfig(adultsRaw: unknown, childrenRaw: unknown): Prom
     cursor = Number(next);
     keys.push(...batch);
   } while (cursor !== 0);
-  if (keys.length) await kv.del(...keys);
+  const allowed = new Set([...adults.map((n) => claimKey("adults", n)), ...children.map((n) => claimKey("children", n))]);
+  const toDelete = keys.filter((k) => !allowed.has(k));
+  if (toDelete.length) await kv.del(...toDelete);
   return config;
 }
 

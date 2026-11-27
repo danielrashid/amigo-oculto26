@@ -48,7 +48,7 @@ export default function AdminPage() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!confirm("Salvar vai resetar o sorteio e as confirmações atuais. Continuar?")) return;
+    if (!confirm("Salvar vai resetar o sorteio. Confirmações dos nomes que continuarem nas listas serão mantidas. Continuar?")) return;
     setMsg(""); setErr("");
     const parse = (v: string) => v.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
     const res = await fetch("/api/admin/config", {
@@ -58,7 +58,7 @@ export default function AdminPage() {
     const data = (await res.json().catch(() => ({}))) as Config & { error?: string };
     if (!res.ok) return setErr(data.error || "Falha ao salvar.");
     setAdults(data.adults.join("\n")); setChildren(data.children.join("\n"));
-    setMsg("Listas salvas. Sorteio e confirmações foram resetados.");
+    setMsg("Listas salvas. O sorteio foi resetado; confirmações existentes foram mantidas quando o nome permaneceu.");
     await loadAll();
   }
 
@@ -153,7 +153,7 @@ export default function AdminPage() {
                 <button type="button" onClick={drawNow} className="rounded-xl bg-sage-600 px-6 py-3 text-sm font-semibold text-white shadow-md hover:bg-sage-700">Gerar sorteio agora</button>
                 <button type="button" onClick={logout} className="rounded-xl border border-stone-300 px-6 py-3 text-sm font-semibold text-stone-700 hover:bg-stone-50">Sair</button>
               </div>
-              <p className="mt-4 text-xs text-stone-500">Salvar listas limpa confirmações e sorteio anterior. Adultos e crianças são sorteados separadamente.</p>
+              <p className="mt-4 text-xs text-stone-500">Salvar listas reseta o sorteio; confirmações de nomes que continuarem são mantidas. Adultos e crianças são sorteados separadamente e as listas são independentes.</p>
             </form>
           </div>
         )}
